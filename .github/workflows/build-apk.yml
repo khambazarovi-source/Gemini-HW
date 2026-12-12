@@ -26,11 +26,19 @@ jobs:
           chmod +x ./gradlew
           if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
             mkdir -p gradle/wrapper
-            GRADLE_VER=$(sed -n 's/.*gradle-\([0-9.]*\)-.*\.zip/\1/p' gradle/wrapper/gradle-wrapper.properties | head -n 1)
-            GRADLE_VER=${GRADLE_VER:-8.7}
-            curl -fsSL "https://raw.githubusercontent.com/gradle/gradle/v${GRADLE_VER}/gradle/wrapper/gradle-wrapper.jar" -o gradle/wrapper/gradle-wrapper.jar \
-              || curl -fsSL "https://github.com/gradle/gradle/raw/v${GRADLE_VER}/gradle/wrapper/gradle-wrapper.jar" -o gradle/wrapper/gradle-wrapper.jar
+            JAR_FOUND=$(find /root/.gradle /home/runner/.gradle /usr -name "gradle-wrapper-*.jar" 2>/dev/null | head -n 1)
+            if [ -n "$JAR_FOUND" ]; then
+              cp "$JAR_FOUND" gradle/wrapper/gradle-wrapper.jar
+            else
+              DIST_URL=$(sed -n 's/^distributionUrl=//p' gradle/wrapper/gradle-wrapper.properties | tr -d '\r' | sed 's/\\:/:/g')
+              if [ -n "$DIST_URL" ]; then
+                curl -fsSL "$DIST_URL" -o /tmp/gradle-dist.zip
+                unzip -jq /tmp/gradle-dist.zip "*/lib/gradle-wrapper-*.jar" -d /tmp/wrapper-extract
+                cp /tmp/wrapper-extract/gradle-wrapper-*.jar gradle/wrapper/gradle-wrapper.jar
+              fi
+            fi
           fi
+          ls -lh gradle/wrapper/gradle-wrapper.jar
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug
