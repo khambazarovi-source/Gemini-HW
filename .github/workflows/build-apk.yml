@@ -21,22 +21,18 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Ensure Gradle Wrapper JAR exists
+      - name: Regenerate Gradle Wrapper
         run: |
           chmod +x ./gradlew
-          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
-            mkdir -p gradle/wrapper
-            JAR_FOUND=$(find /root/.gradle /home/runner/.gradle /usr -name "gradle-wrapper-*.jar" 2>/dev/null | head -n 1)
-            if [ -n "$JAR_FOUND" ]; then
-              cp "$JAR_FOUND" gradle/wrapper/gradle-wrapper.jar
-            else
-              DIST_URL=$(sed -n 's/^distributionUrl=//p' gradle/wrapper/gradle-wrapper.properties | tr -d '\r' | sed 's/\\:/:/g')
-              if [ -n "$DIST_URL" ]; then
-                curl -fsSL "$DIST_URL" -o /tmp/gradle-dist.zip
-                unzip -jq /tmp/gradle-dist.zip "*/lib/gradle-wrapper-*.jar" -d /tmp/wrapper-extract
-                cp /tmp/wrapper-extract/gradle-wrapper-*.jar gradle/wrapper/gradle-wrapper.jar
-              fi
-            fi
+          rm -f gradle/wrapper/gradle-wrapper.jar
+          GRADLE_VER=$(sed -n 's/.*gradle-\([0-9.]*\)-.*\.zip/\1/p' gradle/wrapper/gradle-wrapper.properties | head -n 1)
+          GRADLE_VER=${GRADLE_VER:-8.7}
+          if command -v gradle >/dev/null 2>&1; then
+            gradle wrapper --gradle-version "$GRADLE_VER" --distribution-type bin
+          else
+            curl -fsSL "https://services.gradle.org/distributions/gradle-${GRADLE_VER}-bin.zip" -o /tmp/gradle.zip
+            unzip -qo /tmp/gradle.zip -d /tmp/gradle-bin
+            /tmp/gradle-bin/gradle-${GRADLE_VER}/bin/gradle wrapper --gradle-version "$GRADLE_VER" --distribution-type bin
           fi
           ls -lh gradle/wrapper/gradle-wrapper.jar
 
